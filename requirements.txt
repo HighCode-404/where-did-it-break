@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+python-multipart
+sympy
+numpy
+pillow
+pypdf
+httpx
+pytest
+python-dotenv

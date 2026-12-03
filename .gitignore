@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.env
+.DS_Store
+# confidential assignment brief
+*Assignment*.pdf
+# downloaded textbook and generated index
+data/
+.playwright-mcp/
+CLAUDE.md
