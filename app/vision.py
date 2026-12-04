@@ -5,7 +5,7 @@ import re
 
 from PIL import Image, ImageOps
 
-from . import checker, config, llm, preprocess
+from . import checker, config, llm, locate, preprocess
 
 # Kept deliberately short: longer instructions made the 3B model skip lines.
 PROMPT = """Read all the text in this image line by line, top to bottom. There are several lines; output every one of them. Keep any mistakes exactly as written."""
@@ -87,4 +87,7 @@ def read_photo(data: bytes, use_cloud: bool = False) -> dict:
         else:
             text = llm.ollama_generate(config.VISION_MODEL, PROMPT, [encode(img)], timeout=180, temperature=0.0)
         readings.append(parse_transcript(text))
-    return compare(readings[1], readings[0])  # on a tie, trust the cleaned-up copy
+    result = compare(readings[1], readings[0])  # on a tie, trust the cleaned-up copy
+    # Positions of the question line and every step, used to circle a line on the photo.
+    result["boxes"] = locate.line_boxes(original, len(result["lines"]) + 1)
+    return result

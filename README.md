@@ -17,6 +17,9 @@ Small models are unreliable at maths, so they are not asked to do it.
 | Find the textbook concept | `nomic-embed-text` + cosine similarity over NCERT Chapter 4 |
 | Phrase the first nudge | `qwen2.5:3b`, discarded if it writes an equation or a new number |
 
+The broken line is also circled in red on the student's own photo (found by image processing, not by a model;
+no circle is drawn if the line count does not match).
+
 The hint ladder climbs only while the student is stuck:
 
 1. Point at the line
