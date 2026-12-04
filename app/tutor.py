@@ -128,7 +128,8 @@ Rewritten hint:"""
     except Exception:
         return draft
     text = re.sub(r"(?i)^(rewritten )?hint:\s*", "", text).strip(' "')
-    if not text or len(text) > 400 or leaks_answer(text, f"{question} {line} {draft}") \
+    garbled = "\\" in text or not text.endswith("?")  # LaTeX leftovers or a cut-off reply
+    if not text or garbled or len(text) > 400 or leaks_answer(text, f"{question} {line} {draft}") \
             or ("line " in draft and "line " not in text):
         return draft
     return text

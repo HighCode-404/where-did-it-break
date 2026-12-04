@@ -42,6 +42,7 @@
 <section>
   <b>Check what I read</b> <small>(or type it)</small>
   <div id="notice" class="notice" hidden></div>
+  <button id="confirm" class="alt" hidden>✅ Yes, that's what I wrote. Help me</button>
   <p><small>Question</small><input id="question" placeholder="x^2 - 5x + 6 = 0"></p>
   <small>Your steps, one per line</small>
   <textarea id="steps" rows="6" placeholder="(x-2)(x-3) = 0&#10;x = -2 or x = -3"></textarea>
@@ -62,7 +63,7 @@
 
 <script>
 const $ = id => document.getElementById(id);
-let level = 0, broken = null, current = [], doubtful = [], boxes = [];
+let level = 0, broken = null, current = [], doubtful = [], boxes = [], confirmed = false;
 const split = t => t.split("\n").map(s => s.trim()).filter(Boolean);
 
 fetch("/api/config").then(r => r.json()).then(c => $("cloudRow").hidden = !c.cloud);
@@ -84,7 +85,10 @@ $("camera").onchange = $("photo").onchange = async e => {
   if (!file) return;
   $("preview").src = URL.createObjectURL(file);
   $("preview").hidden = false;
-  $("notice").hidden = true;
+  $("notice").hidden = $("confirm").hidden = true;
+  $("result").hidden = true;
+  $("chat").replaceChildren();
+  confirmed = false;
   doubtful = [];
   boxes = [];
   circle(null);
@@ -126,7 +130,7 @@ function showDoubts(out) {
   if (out.question_unsure) notes.unshift(`• Question: "${out.question}"`);
   if (!out.lines.length) notes.push("• I could not find any steps.");
   $("notice").textContent = "⚠️ I'm not sure I read these correctly. Please check them against your page, fix them below, or retake the photo in better light.\n" + notes.join("\n");
-  $("notice").hidden = !notes.length;
+  $("notice").hidden = $("confirm").hidden = !notes.length;
 }
 
 function bubble(text) {
@@ -154,14 +158,24 @@ async function run(lines, button) {
   broken = out.status === "broken" ? out.broken_index : null;
   level = out.level;
   $("label").textContent = broken === null ? "" : `Hint ${level} of 5 · ${out.label}` + (out.source ? ` · ${out.source}` : "");
-  if (broken !== null && doubtful.includes(lines[broken]))
+  if (!confirmed && broken !== null && doubtful.includes(lines[broken]))
     bubble(`⚠️ I wasn't sure how I read step ${broken + 1}. Check it matches your page before following this hint.`);
   const unread = out.lines.map((l, i) => l.verdict === "skipped" ? i + 1 : 0).filter(Boolean);
   if (unread.length) bubble(`⚠️ I couldn't understand step ${unread.join(", ")}, so it was not checked. Please retype it.`);
   const circled = circle(broken);
   bubble(out.message);
-  if (circled) {
+  if (circled && !confirmed) {
     bubble(`⭕ I circled step ${broken + 1} on your page. I read it as: ${lines[broken]}\nIf that is not what you wrote, correct it above and check again.`);
+    const yes = document.createElement("button");
+    yes.className = "alt";
+    yes.textContent = "✅ Yes, that's what I wrote";
+    yes.onclick = () => {
+      accept();
+      yes.remove();
+      bubble(`Good. Then try fixing step ${broken + 1} below, or tap "I'm still stuck" for more help.`);
+      $("fix").focus();
+    };
+    $("chat").appendChild(yes);
     $("page").scrollIntoView({ behavior: "smooth", block: "start" });
   }
   if (out.teacher_note) bubble("Note for your teacher\n" + out.teacher_note);
@@ -170,6 +184,14 @@ async function run(lines, button) {
   $("stuck").hidden = broken === null || level >= 5;
   $("fix").value = "";
 }
+
+// The student has the page in front of them: once they confirm, stop doubting.
+function accept() {
+  confirmed = true;
+  doubtful = [];
+  $("notice").hidden = $("confirm").hidden = true;
+}
+$("confirm").onclick = () => { accept(); $("check").click(); };
 
 $("check").onclick = () => { level = 0; $("chat").replaceChildren(); run(split($("steps").value), $("check")); };
 $("retry").onclick = () => {
