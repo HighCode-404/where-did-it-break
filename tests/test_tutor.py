@@ -1,7 +1,7 @@
 import pytest
 
 from app import checker, tutor
-from app.vision import parse_transcript
+from app.vision import compare, parse_transcript
 
 Q = "x^2 - 5x + 6 = 0"
 
@@ -70,3 +70,21 @@ def test_transcript():
 ])
 def test_messy_student_writing(question, lines, status):
     assert checker.check(question, lines)[1].status == status
+
+
+def test_lost_or_between_equations():
+    assert checker.check(Q, ["x - 2 = 0 x - 3 = 0", "x = 2 or x = 3"])[1].status == "solved"
+
+
+def test_factors_without_equals_zero():
+    assert checker.check(Q, ["(x-2)(x-3)", "x = 2, 3"])[1].status == "solved"
+    assert checker.check(Q, ["(x-1)(x-6)"])[1].status == "broken"
+
+
+def test_two_readings_flag_doubts():
+    a = {"question": "x^2 = 7x", "lines": ["x = 7", "x = T"]}
+    b = {"question": "x^{2} = 7x", "lines": ["x = 1"]}
+    out = compare(a, b)
+    assert out["unsure"] and not out["question_unsure"]
+    bad = {"question": "u' = F", "lines": ["x = T"]}
+    assert compare(bad, bad)["question_unsure"]

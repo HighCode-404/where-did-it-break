@@ -66,8 +66,20 @@ def expand_pm(s: str) -> list[str]:
 
 def split_alternatives(line: str, var: str) -> list[str]:
     """'x = 2 or x = 3' and 'x = 2, 3' become separate equations."""
+    # "x - 3 = 0  x - 4 = 0": the word "or" was dropped between two equations.
+    line = re.sub(r"(=\s*-?\d+(?:\.\d+)?)\s+(?=[a-z]\s*[-+=])", r"\1 or ", line)
     parts = [p.strip() for p in re.split(r"(?i)\bor\b|\band\b|,|;", line) if p.strip()]
-    return [p if "=" in p else f"{var} = {p}" for p in parts]
+    return [as_equation(p, var) for p in parts]
+
+
+def as_equation(part: str, var: str) -> str:
+    if "=" in part:
+        return part
+    if var.lower() not in part.replace("sqrt", "").lower():
+        return f"{var} = {part}"  # a bare value: "3" or "(5 ± 1)/4"
+    if re.search(r"\)\s*\(", part):
+        return f"{part} = 0"  # factors written without "= 0"
+    raise Unreadable(part)
 
 
 def solve_line(line: str, var: sp.Symbol) -> list:

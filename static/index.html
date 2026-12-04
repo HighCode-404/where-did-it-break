@@ -19,6 +19,7 @@
   .after, .skipped { color: #8a93a3; }
   .bubble { white-space: pre-wrap; background: #eef3ff; border-radius: 12px; padding: 12px; margin-top: 10px; }
   small { color: #667085; }
+  .notice { white-space: pre-wrap; background: #fff5d6; border: 1px solid #e0b43a; border-radius: 8px; padding: 10px; margin-top: 8px; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -34,6 +35,7 @@
 
 <section>
   <b>Check what I read</b> <small>(or type it)</small>
+  <div id="notice" class="notice" hidden></div>
   <p><small>Question</small><input id="question" placeholder="x^2 - 5x + 6 = 0"></p>
   <small>Your steps, one per line</small>
   <textarea id="steps" rows="6" placeholder="(x-2)(x-3) = 0&#10;x = -2 or x = -3"></textarea>
@@ -54,7 +56,7 @@
 
 <script>
 const $ = id => document.getElementById(id);
-let level = 0, broken = null, current = [];
+let level = 0, broken = null, current = [], doubtful = [];
 const split = t => t.split("\n").map(s => s.trim()).filter(Boolean);
 
 fetch("/api/config").then(r => r.json()).then(c => $("cloudRow").hidden = !c.cloud);
@@ -76,6 +78,8 @@ $("photo").onchange = async e => {
   if (!file) return;
   $("preview").src = URL.createObjectURL(file);
   $("preview").hidden = false;
+  $("notice").hidden = true;
+  doubtful = [];
   const form = new FormData();
   form.append("photo", file);
   form.append("cloud", $("cloud").checked);
@@ -84,9 +88,22 @@ $("photo").onchange = async e => {
   const out = await call("/api/read", { method: "POST", body: form });
   $("check").disabled = false;
   $("check").textContent = "Check my steps";
-  if (out) { $("question").value = out.question; $("steps").value = out.lines.join("\n"); }
+  if (out) {
+    $("question").value = out.question;
+    $("steps").value = out.lines.join("\n");
+    showDoubts(out);
+  }
   e.target.value = "";
 };
+
+function showDoubts(out) {
+  doubtful = out.unsure.map(i => out.lines[i]);
+  const notes = out.unsure.map(i => `• Step ${i + 1}: "${out.lines[i]}"`);
+  if (out.question_unsure) notes.unshift(`• Question: "${out.question}"`);
+  if (!out.lines.length) notes.push("• I could not find any steps.");
+  $("notice").textContent = "⚠️ I'm not sure I read these correctly. Please check them against your page, fix them below, or retake the photo in better light.\n" + notes.join("\n");
+  $("notice").hidden = !notes.length;
+}
 
 function bubble(text) {
   const d = document.createElement("div");
@@ -113,6 +130,10 @@ async function run(lines, button) {
   broken = out.status === "broken" ? out.broken_index : null;
   level = out.level;
   $("label").textContent = broken === null ? "" : `Hint ${level} of 5 · ${out.label}` + (out.source ? ` · ${out.source}` : "");
+  if (broken !== null && doubtful.includes(lines[broken]))
+    bubble(`⚠️ I wasn't sure how I read step ${broken + 1}. Check it matches your page before following this hint.`);
+  const unread = out.lines.map((l, i) => l.verdict === "skipped" ? i + 1 : 0).filter(Boolean);
+  if (unread.length) bubble(`⚠️ I couldn't understand step ${unread.join(", ")}, so it was not checked. Please retype it.`);
   bubble(out.message);
   if (out.teacher_note) bubble("Note for your teacher\n" + out.teacher_note);
   $("fixBox").hidden = out.status === "solved" || out.status === "unreadable";

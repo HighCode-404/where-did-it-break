@@ -11,7 +11,7 @@ Small models are unreliable at maths, so they are not asked to do it.
 
 | Job | Done by |
 |---|---|
-| Read the handwriting | `qwen2.5vl:3b` (local); the student can correct the transcription |
+| Read the handwriting | Photo is cleaned up (shadows, contrast, crop), then `qwen2.5vl:3b` reads both versions; lines that differ or do not parse are flagged for the student |
 | Decide which line is wrong | SymPy: a correct line keeps the same roots as the question |
 | Name the misconception | Rules comparing the broken line with the one above |
 | Find the textbook concept | `nomic-embed-text` + cosine similarity over NCERT Chapter 4 |
@@ -55,7 +55,7 @@ goes to Anthropic. By default nothing leaves your machine except the one-off tex
 - Lines the parser cannot read are shown grey and skipped, so an error inside one is caught at the next readable line.
 - The checker tests whether roots are preserved. It does not judge whether the method is complete.
 - Misconception names come from rules and can be wrong; the broken line itself is computed exactly.
-- The 3B reader was tested on font-rendered samples; messy real handwriting will need corrections.
+- The 3B reader struggles with very messy handwriting. Warnings catch many, but not all, misreads, so check the transcription.
 - The models run on a laptop, not yet on the phone itself.
 - No accounts or storage; the hint level lives in the browser.
 
