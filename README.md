@@ -3,7 +3,7 @@
 A maths tutor for Class 10 quadratics. A student photographs their handwritten attempt on a phone;
 the app finds the first line that went wrong and coaches them to fix it, without giving the answer.
 
-**Demo video:** _link to be added_
+**Demo video** (3½ min, silent with captions): [docs/demo.mp4](docs/demo.mp4)
 
 ## Approach
 
