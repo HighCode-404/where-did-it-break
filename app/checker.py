@@ -20,7 +20,11 @@ class Unreadable(ValueError):
 
 def normalise(text: str) -> str:
     """Turn handwriting-OCR / LaTeX / unicode maths into plain ASCII."""
-    s = text.strip().replace("$", "")
+    s = text.strip().replace("$", "").translate(str.maketrans("", "", "₀₁₂₃₄"))  # x₁ -> x
+    s = re.sub(r"^\(?\d{1,2}\)\s+|^\d{1,2}\.\s+", "", s)  # step numbers: "1) ", "(2) ", "3. "
+    s = re.sub(r"(?i)^(solve|find)\b[^=:]*:", "", s)  # "Solve for x:"
+    # A superscript read as a normal digit: "x2" means x^2 (a student writes 2x, not x2).
+    s = re.sub(r"(?<![a-zA-Z])([a-zA-Z])([23])(?!\d)", r"\1^\2", s)
     s = re.sub(r"\\(left|right|,|;|!)", "", s)
     for _ in range(3):  # nested fractions
         s = re.sub(r"\\d?frac\{((?:[^{}]|\{[^{}]*\})*)\}\{((?:[^{}]|\{[^{}]*\})*)\}", r"((\1)/(\2))", s)
@@ -68,6 +72,10 @@ def split_alternatives(line: str, var: str) -> list[str]:
 
 def solve_line(line: str, var: sp.Symbol) -> list:
     """All values of var that satisfy this line."""
+    if var.name.islower():
+        line = line.replace(var.name.upper(), var.name)  # handwriting: X and x look alike
+    line = re.sub(r"(?i)^(the\s+)?(roots?|solutions?|answers?|zeroe?s)(\s+(are|is))?\s*:?\s*(?=[-\d(√s])",
+                  f"{var.name} = ", line)
     roots = []
     for part in split_alternatives(line, var.name):
         for option in expand_pm(part):
@@ -85,7 +93,9 @@ def solve_line(line: str, var: sp.Symbol) -> list:
 
 
 def same(a, b) -> bool:
-    return abs(complex(sp.N(a)) - complex(sp.N(b))) < 1e-6
+    # A student's rounded decimal (2.414) is allowed to be a little off.
+    rounded = any(sp.sympify(v).atoms(sp.Float) for v in (a, b))
+    return abs(complex(sp.N(a)) - complex(sp.N(b))) < (5e-3 if rounded else 1e-6)
 
 
 def covers(big: list, small: list) -> bool:
@@ -172,8 +182,19 @@ def check(question: str, lines: list[str]) -> tuple[Question, Report]:
     report = Report("on_track", [{"text": t, "verdict": "skipped"} for t in lines])
     clean = [normalise(t) for t in lines]
     prev, last_roots, readable, i = q.text, None, 0, 0
+    no_real = False
 
     while i < len(clean) and report.broken_index is None:
+        if re.search(r"(?i)\bno\s+real\s+(roots?|solutions?)", clean[i]):
+            real = [r for r in q.roots if r.is_real]
+            report.lines[i]["verdict"] = "broken" if real else "ok"
+            readable += 1
+            if real:
+                report.broken_index, report.mistake, report.lost = i, "quadratic_formula_slip", real
+            else:
+                prev, last_roots, no_real = clean[i], None, True
+            i += 1
+            continue
         try:
             side = check_side_line(clean[i], q)
             if side is not None:
@@ -225,7 +246,7 @@ def check(question: str, lines: list[str]) -> tuple[Question, Report]:
             entry["verdict"] = "after"
     elif not readable:
         report.status = "unreadable"
-    elif last_roots and is_final(clean, last_roots, q):
+    elif no_real or (last_roots and is_final(clean, last_roots, q)):
         report.status = "solved"
     return q, report
 
@@ -233,6 +254,9 @@ def check(question: str, lines: list[str]) -> tuple[Question, Report]:
 def is_final(clean: list[str], group: list[int], q: Question) -> bool:
     """Solved means the last lines state values, e.g. x = 2 or x = 3."""
     value = rf"^\s*{q.var}\s*=\s*[^{q.var}=]+$"
+    flags = re.IGNORECASE if q.var.name.islower() else 0
     return all(
-        re.match(value, part) for i in group for part in split_alternatives(clean[i], q.var.name)
+        re.match(value, part, flags)
+        for i in group
+        for part in split_alternatives(re.sub(r"(?i)^[a-z ]*(are|is)\b", "", clean[i]), q.var.name)
     )

@@ -55,3 +55,18 @@ def test_transcript():
     assert out == {"question": "x^2 = 4", "lines": ["x = 2"]}
 
     assert parse_transcript("\\( x^2 = 4 \\)\nx = 2")["question"] == "x^2 = 4"
+
+
+@pytest.mark.parametrize("question,lines,status", [
+    ("x^2 - 2x - 1 = 0", ["x = 2.414 or x = -0.414"], "solved"),
+    ("x^2 + x + 1 = 0", ["D = 1 - 4 = -3", "No real roots"], "solved"),
+    (Q, ["No real roots"], "broken"),
+    (Q, ["x2 - 5x + 6 = 0"], "on_track"),
+    (Q, ["X = 2 or X = 3"], "solved"),
+    (Q, ["x₁ = 2, x₂ = 3"], "solved"),
+    (Q, ["Roots are 2 and 3"], "solved"),
+    (Q, ["1) (x-2)(x-3) = 0", "2) x = 2 or x = 3"], "solved"),
+    ("Solve for x: x² − 5x + 6 = 0", ["x = 2 OR x = 3"], "solved"),
+])
+def test_messy_student_writing(question, lines, status):
+    assert checker.check(question, lines)[1].status == status
