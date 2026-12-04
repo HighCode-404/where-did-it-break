@@ -11,7 +11,7 @@
   section { background: #fff; border-radius: 14px; padding: 14px; margin-top: 14px; box-shadow: 0 1px 4px #0001; }
   input, textarea, select { width: 100%; font: 16px ui-monospace, monospace; padding: 10px; border: 1px solid #ccd3dd; border-radius: 8px; }
   button, .file { display: block; width: 100%; margin-top: 10px; padding: 12px; border: 0; border-radius: 10px; background: #2456d6; color: #fff; font: 600 16px system-ui; text-align: center; cursor: pointer; }
-  button.alt { background: #e7ebf3; color: #17202e; }
+  button.alt, .file.alt { background: #e7ebf3; color: #17202e; }
   button:disabled { opacity: .5; }
   img { display: block; width: 100%; border-radius: 8px; margin-top: 10px; }
   #page { position: relative; }
@@ -32,7 +32,8 @@
 <small>Photograph your attempt. I find the line to fix, you do the fixing.</small>
 
 <section>
-  <label class="file">📷 Take or choose a photo<input id="photo" type="file" accept="image/*" hidden></label>
+  <label class="file">📷 Take photo<input id="camera" type="file" accept="image/*" capture="environment" hidden></label>
+  <label class="file alt">🖼️ Choose from gallery<input id="photo" type="file" accept="image/*" hidden></label>
   <div id="page"><img id="preview" alt="Your attempt" hidden>
     <svg id="pen" xmlns="http://www.w3.org/2000/svg"></svg></div>
   <label id="cloudRow" hidden><input id="cloud" type="checkbox" style="width:auto"> Use cloud reader (sends the photo to Anthropic)</label>
@@ -78,7 +79,7 @@ async function call(url, options, button) {
   finally { if (button) { button.disabled = false; button.textContent = text; } }
 }
 
-$("photo").onchange = async e => {
+$("camera").onchange = $("photo").onchange = async e => {
   const file = e.target.files[0];
   if (!file) return;
   $("preview").src = URL.createObjectURL(file);
